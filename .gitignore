@@ -344,3 +344,7 @@ build-cache
 !*.tfvars.example
 crash.log
 .terraform.tfstate.lock.info
+
+### Karate ###
+# Reportes generados al ejecutar los escenarios de e2e/karate.
+target/
