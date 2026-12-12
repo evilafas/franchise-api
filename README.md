@@ -233,18 +233,30 @@ curl $API/api/franchises/no-existe/top-stock-products
 En [`e2e/karate/franchise.feature`](e2e/karate/franchise.feature) hay escenarios en [Karate](https://github.com/karatelabs/karate) que prueban la API desplegada desde afuera, como lo haría un cliente:
 
 ```gherkin
-Scenario: Un nombre duplicado responde 409, sin distinguir mayúsculas
+Scenario: Flujo básico: franquicia, sucursal, producto y consulta
   Given request { name: '#(nombre)' }
   When method post
   Then status 201
+  * def franchiseId = response.id
 
-  Given request { name: '#(nombre.toUpperCase())' }
+  Given path franchiseId, 'branches'
+  And request { name: 'Centro' }
   When method post
-  Then status 409
-  And match response contains { status: 409, code: 'FRANCHISE_NAME_DUPLICATED' }
+  Then status 201
+  * def branchId = response.id
+
+  Given path franchiseId, 'branches', branchId, 'products'
+  And request { name: 'Hamburguesa', stock: 40 }
+  When method post
+  Then status 201
+
+  Given path franchiseId, 'top-stock-products'
+  When method get
+  Then status 200
+  And match response == [{ branchId: '#(branchId)', branchName: 'Centro', productId: '#uuid', productName: 'Hamburguesa', stock: 40 }]
 ```
 
-Los escenarios cubren el flujo completo hasta el criterio 7, el 409 por nombre duplicado, el 400 por stock inválido y el 404 por franquicia inexistente. Para ejecutarlos, descarga `karate-<versión>.jar` desde las [releases de Karate](https://github.com/karatelabs/karate/releases) y corre:
+Además del flujo básico, los escenarios cubren el cambio de stock y la eliminación de un producto, el 409 por nombre duplicado, el 400 por stock inválido y el 404 por franquicia inexistente. Para ejecutarlos, descarga `karate-<versión>.jar` desde las [releases de Karate](https://github.com/karatelabs/karate/releases) y corre:
 
 ```bash
 java -jar karate.jar e2e/karate                       # contra http://localhost:8080
@@ -252,7 +264,3 @@ java -Dapi=<url de la API> -jar karate.jar e2e/karate  # contra la nube
 ```
 
 El reporte HTML queda en `target/karate-reports/`.
-
-## Con más tiempo agregaría
-
-Autenticación (OAuth2/JWT), paginación, estado remoto de Terraform con despliegue automático, red privada hacia la base de datos y pruebas de carga.
