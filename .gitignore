@@ -334,3 +334,13 @@ gradle-app.setting
 # -----
 *.hprof
 build-cache
+
+### Terraform ###
+# El estado y las variables locales contienen secretos: nunca se suben al repositorio.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+.terraform.tfstate.lock.info
