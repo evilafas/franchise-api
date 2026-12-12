@@ -1,0 +1,13 @@
+# Todo lo que no se necesita para compilar la imagen.
+.git
+.github
+.gradle
+.idea
+.vscode
+**/build
+build-cache
+**/*.iml
+**/out
+*.md
+docker-compose.yml
+deployment/Dockerfile
