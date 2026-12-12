@@ -1,7 +1,7 @@
 package co.com.franchise.mongo.helper;
 
-import co.com.franchise.mongo.MongoDBRepository;
-import co.com.franchise.mongo.MongoRepositoryAdapter;
+import org.springframework.data.mongodb.repository.ReactiveMongoRepository;
+import org.springframework.data.repository.query.ReactiveQueryByExampleExecutor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -18,12 +18,12 @@ import static org.mockito.Mockito.when;
 class AdapterOperationsTest {
 
     @Mock
-    private MongoDBRepository repository;
+    private TestRepository repository;
 
     @Mock
     private ObjectMapper objectMapper;
 
-    private MongoRepositoryAdapter adapter;
+    private TestAdapter adapter;
 
     private Object entity;
     private Flux<Object> entities;
@@ -34,7 +34,7 @@ class AdapterOperationsTest {
 
         when(objectMapper.map("value", Object.class)).thenReturn("value");
 
-        adapter = new MongoRepositoryAdapter(repository, objectMapper);
+        adapter = new TestAdapter(repository, objectMapper);
 
         entity = "value";
         entities = Flux.just(entity);
@@ -91,5 +91,15 @@ class AdapterOperationsTest {
 
         StepVerifier.create(adapter.deleteById("key"))
                 .verifyComplete();
+    }
+
+    /** Repositorio y adaptador mínimos para probar el helper genérico del scaffold. */
+    interface TestRepository extends ReactiveMongoRepository<Object, String>, ReactiveQueryByExampleExecutor<Object> {
+    }
+
+    static class TestAdapter extends AdapterOperations<Object, Object, String, TestRepository> {
+        TestAdapter(TestRepository repository, ObjectMapper mapper) {
+            super(repository, mapper, data -> mapper.map(data, Object.class));
+        }
     }
 }
