@@ -39,6 +39,10 @@ jobs:
 
       - name: Configurar Gradle (con caché)
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # Por defecto solo main guarda la caché; develop también la guarda para que
+          # los PRs no descarguen todo de Maven Central (que responde 429 si se abusa).
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
       - name: Validar estructura de Clean Architecture
         run: ./gradlew validateStructure --console=plain
@@ -81,6 +85,10 @@ jobs:
 
       - name: Configurar Gradle (con caché)
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # Por defecto solo main guarda la caché; develop también la guarda para que
+          # los PRs no descarguen todo de Maven Central (que responde 429 si se abusa).
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
       - name: Caché de SonarCloud
         uses: actions/cache@v6
