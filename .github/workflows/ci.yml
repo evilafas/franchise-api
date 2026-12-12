@@ -93,3 +93,27 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: ./gradlew build jacocoTestReport sonar --console=plain
+
+  terraform:
+    name: Validar Terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configurar Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Formato
+        run: terraform fmt -check -recursive
+
+      - name: Inicializar (sin estado remoto ni credenciales)
+        run: terraform init -backend=false -input=false
+
+      - name: Validar
+        run: terraform validate
