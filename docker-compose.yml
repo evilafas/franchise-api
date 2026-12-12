@@ -1,0 +1,36 @@
+# Levanta la API y MongoDB en local con un solo comando:
+#   docker compose up --build
+# API:        http://localhost:8080
+# Swagger UI: http://localhost:8080/swagger-ui.html
+
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: franchise-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: deployment/Dockerfile
+    image: franchise-api:local
+    container_name: franchise-api
+    ports:
+      - "8080:8080"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/franchises
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:
