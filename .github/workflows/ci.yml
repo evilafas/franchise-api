@@ -1,13 +1,21 @@
 name: CI
 
+# Las ramas feature/* se validan en su PR; el push solo dispara la CI en las
+# ramas principales. Así cada cambio corre una sola vez.
 on:
   push:
-    branches: ["**"]
+    branches: [develop, main]
   pull_request:
     branches: [develop, main]
 
 permissions:
   contents: read
+
+env:
+  # Reintenta descargas ante errores pasajeros del repositorio (p. ej. HTTP 429).
+  GRADLE_OPTS: >-
+    -Dorg.gradle.internal.repository.max.retries=5
+    -Dorg.gradle.internal.repository.initial.backoff=2000
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -46,4 +54,42 @@ jobs:
           path: |
             **/build/reports/tests/
             **/build/reports/jacoco/
+            **/build/reports/jacoco.xml
           retention-days: 7
+
+  sonar:
+    name: Análisis SonarCloud
+    # Herramienta secundaria: informa calidad y cobertura en el PR, pero no bloquea el merge.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    # Los PRs desde forks no tienen acceso al secreto; ahí se omite el análisis.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: Checkout (historial completo para el análisis)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurar Gradle (con caché)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Caché de SonarCloud
+        uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      - name: Pruebas, cobertura y análisis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: ./gradlew build jacocoTestReport sonar --console=plain
