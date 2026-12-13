@@ -7,6 +7,28 @@ Feature: Gestión de franquicias, sucursales y productos
     # Nombre único por ejecución, para poder repetir las pruebas sin conflictos.
     * def nombre = 'Karate ' + java.lang.System.currentTimeMillis()
 
+  Scenario: Flujo básico: franquicia, sucursal, producto y consulta
+    Given request { name: '#(nombre)' }
+    When method post
+    Then status 201
+    * def franchiseId = response.id
+
+    Given path franchiseId, 'branches'
+    And request { name: 'Centro' }
+    When method post
+    Then status 201
+    * def branchId = response.id
+
+    Given path franchiseId, 'branches', branchId, 'products'
+    And request { name: 'Hamburguesa', stock: 40 }
+    When method post
+    Then status 201
+
+    Given path franchiseId, 'top-stock-products'
+    When method get
+    Then status 200
+    And match response == [{ branchId: '#(branchId)', branchName: 'Centro', productId: '#uuid', productName: 'Hamburguesa', stock: 40 }]
+
   Scenario: Flujo completo hasta el producto con más stock por sucursal
     # Crear la franquicia
     Given request { name: '#(nombre)' }

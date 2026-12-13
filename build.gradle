@@ -23,6 +23,13 @@ allprojects {
     repositories {
         mavenCentral()
     }
+    // Fija la versión exacta de cada dependencia (incluidas las transitivas) en gradle.lockfile,
+    // para que todos los builds sean reproducibles. Tras cambiar una dependencia, regenerar con:
+    //   ./gradlew dependencies :app-service:dependencies :model:dependencies :usecase:dependencies \
+    //     :mongo-repository:dependencies :reactive-web:dependencies --write-locks
+    dependencyLocking {
+        lockAllConfigurations()
+    }
     dependencies {
     }
 }
