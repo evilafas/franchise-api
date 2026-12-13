@@ -1,0 +1,5 @@
+# Copia este archivo como terraform.tfvars (ignorado por Git) y completa los valores.
+atlas_org_id = "<ID de tu organización de Atlas>"
+
+# Mientras no exista una versión en main, usa la imagen publicada desde develop.
+image = "ghcr.io/evilafas/franchise-api:develop"

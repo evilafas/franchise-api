@@ -1,0 +1,127 @@
+name: CI
+
+# Las ramas feature/* se validan en su PR; el push solo dispara la CI en las
+# ramas principales. Así cada cambio corre una sola vez.
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+env:
+  # Reintenta descargas ante errores pasajeros del repositorio (p. ej. HTTP 429).
+  GRADLE_OPTS: >-
+    -Dorg.gradle.internal.repository.max.retries=5
+    -Dorg.gradle.internal.repository.initial.backoff=2000
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, tests y arquitectura
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurar Gradle (con caché)
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # Por defecto solo main guarda la caché; develop también la guarda para que
+          # los PRs no descarguen todo de Maven Central (que responde 429 si se abusa).
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
+
+      - name: Validar estructura de Clean Architecture
+        run: ./gradlew validateStructure --console=plain
+
+      - name: Compilar, probar y verificar cobertura
+        run: ./gradlew build jacocoTestReport --console=plain
+
+      - name: Publicar reportes de pruebas y cobertura
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes
+          path: |
+            **/build/reports/tests/
+            **/build/reports/jacoco/
+            **/build/reports/jacoco.xml
+          retention-days: 7
+
+  sonar:
+    name: Análisis SonarCloud
+    # Herramienta secundaria: informa calidad y cobertura en el PR, pero no bloquea el merge.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    # Los PRs desde forks no tienen acceso al secreto; ahí se omite el análisis.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: Checkout (historial completo para el análisis)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurar Gradle (con caché)
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # Por defecto solo main guarda la caché; develop también la guarda para que
+          # los PRs no descarguen todo de Maven Central (que responde 429 si se abusa).
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
+
+      - name: Caché de SonarCloud
+        uses: actions/cache@v6
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      - name: Pruebas, cobertura y análisis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: ./gradlew build jacocoTestReport sonar --console=plain
+
+  terraform:
+    name: Validar Terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configurar Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Formato
+        run: terraform fmt -check -recursive
+
+      - name: Inicializar (sin estado remoto ni credenciales)
+        run: terraform init -backend=false -input=false
+
+      - name: Validar
+        run: terraform validate

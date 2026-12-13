@@ -1,26 +1,24 @@
 package co.com.franchise.api.config;
 
-import co.com.franchise.api.Handler;
-import co.com.franchise.api.RouterRest;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.function.server.ServerResponse;
 
-@ContextConfiguration(classes = {RouterRest.class, Handler.class})
-@WebFluxTest
-@Import({CorsConfig.class, SecurityHeadersConfig.class})
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.web.reactive.function.server.RequestPredicates.GET;
+import static org.springframework.web.reactive.function.server.RouterFunctions.route;
+
 class ConfigTest {
 
-    @Autowired
-    private WebTestClient webTestClient;
+    private final WebTestClient webTestClient = WebTestClient
+            .bindToRouterFunction(route(GET("/ping"), request -> ServerResponse.ok().build()))
+            .webFilter(new SecurityHeadersConfig())
+            .build();
 
     @Test
-    void corsConfigurationShouldAllowOrigins() {
+    void agregaLasCabecerasDeSeguridad() {
         webTestClient.get()
-                .uri("/api/usecase/path")
+                .uri("/ping")
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("Content-Security-Policy",
@@ -33,4 +31,22 @@ class ConfigTest {
                 .expectHeader().valueEquals("Referrer-Policy", "strict-origin-when-cross-origin");
     }
 
+    @Test
+    void relajaLaPoliticaDeContenidoSoloEnSwaggerUi() {
+        WebTestClient swaggerClient = WebTestClient
+                .bindToRouterFunction(route(GET("/swagger-ui/index.html"), request -> ServerResponse.ok().build()))
+                .webFilter(new SecurityHeadersConfig())
+                .build();
+
+        swaggerClient.get().uri("/swagger-ui/index.html").exchange()
+                .expectHeader().valueEquals("Content-Security-Policy", SecurityHeadersConfig.SWAGGER_CSP);
+    }
+
+    @Test
+    void openApiTieneTituloYVersion() {
+        var openApi = new OpenApiConfig().franchiseOpenApi();
+
+        assertThat(openApi.getInfo().getTitle()).isEqualTo("Franchise API");
+        assertThat(openApi.getInfo().getVersion()).isEqualTo("1.0.0");
+    }
 }

@@ -5,9 +5,30 @@ plugins {
     id 'info.solidsoft.pitest'
 }
 
+// Análisis estático en SonarCloud (se ejecuta desde GitHub Actions con SONAR_TOKEN).
+sonar {
+    properties {
+        property 'sonar.host.url', 'https://sonarcloud.io'
+        property 'sonar.organization', 'evilafas'
+        property 'sonar.projectKey', 'evilafas_franchise-api'
+        property 'sonar.projectName', 'franchise-api'
+        // Cada módulo publica su reporte JaCoCo en build/reports/jacoco.xml (ruta relativa al módulo).
+        property 'sonar.coverage.jacoco.xmlReportPaths', 'build/reports/jacoco.xml'
+        // Código de arranque y configuración que no aporta a la métrica de cobertura.
+        property 'sonar.coverage.exclusions', '**/MainApplication.java,**/config/**'
+    }
+}
+
 allprojects {
     repositories {
         mavenCentral()
+    }
+    // Fija la versión exacta de cada dependencia (incluidas las transitivas) en gradle.lockfile,
+    // para que todos los builds sean reproducibles. Tras cambiar una dependencia, regenerar con:
+    //   ./gradlew dependencies :app-service:dependencies :model:dependencies :usecase:dependencies \
+    //     :mongo-repository:dependencies :reactive-web:dependencies --write-locks
+    dependencyLocking {
+        lockAllConfigurations()
     }
     dependencies {
     }
