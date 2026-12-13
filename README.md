@@ -188,45 +188,6 @@ terraform apply
 
 Tarda unos 5 a 10 minutos y al final muestra `api_url` y `swagger_url`. Para borrarlo todo: `terraform destroy`.
 
-## Probar la API
-
-Lo más fácil es **Swagger UI**: elige un endpoint, pulsa *Try it out* y luego *Execute*.
-
-Desde la terminal, este recorrido cubre todos los criterios. Reemplaza cada `<id>` con el valor que devuelve la respuesta anterior:
-
-```bash
-API=https://franchise-api.salmonmeadow-a476f376.eastus2.azurecontainerapps.io   # o http://localhost:8080
-J="Content-Type: application/json"
-
-# Crear franquicia, sucursal y productos
-curl -X POST $API/api/franchises -H "$J" -d '{"name":"Burger Co"}'
-F=<id>
-curl -X POST $API/api/franchises/$F/branches -H "$J" -d '{"name":"Centro"}'
-B=<id>
-curl -X POST $API/api/franchises/$F/branches/$B/products -H "$J" -d '{"name":"Hamburguesa","stock":40}'
-P=<id>
-curl -X POST $API/api/franchises/$F/branches/$B/products -H "$J" -d '{"name":"Papas","stock":25}'
-
-# Producto con más stock por sucursal -> Hamburguesa (40)
-curl $API/api/franchises/$F/top-stock-products
-
-# Cambiar stock y volver a consultar -> ahora gana Papas (25)
-curl -X PATCH $API/api/franchises/$F/branches/$B/products/$P/stock -H "$J" -d '{"stock":5}'
-curl $API/api/franchises/$F/top-stock-products
-
-# Renombrar
-curl -X PATCH $API/api/franchises/$F -H "$J" -d '{"name":"Burger Company"}'
-curl -X PATCH $API/api/franchises/$F/branches/$B -H "$J" -d '{"name":"Centro Norte"}'
-curl -X PATCH $API/api/franchises/$F/branches/$B/products/$P -H "$J" -d '{"name":"Hamburguesa doble"}'
-
-# Eliminar producto -> 204
-curl -i -X DELETE $API/api/franchises/$F/branches/$B/products/$P
-
-# Errores: 409 duplicado, 400 stock inválido, 404 inexistente
-curl -X POST $API/api/franchises -H "$J" -d '{"name":"burger company"}'
-curl -X POST $API/api/franchises/$F/branches/$B/products -H "$J" -d '{"name":"Agua","stock":-1}'
-curl $API/api/franchises/no-existe/top-stock-products
-```
 
 ### Pruebas de aceptación con Karate
 
